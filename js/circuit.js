@@ -502,6 +502,14 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
       const hr = heroEl.getBoundingClientRect();
       hero = { left: hr.left, right: hr.right, y: hr.top + hr.height / 2 + sy, top: hr.top + sy, bottom: hr.bottom + sy };
     }
+    const portraitEl = document.getElementById('hero-portrait');
+    let portrait = null;
+    if (portraitEl) {
+      const pr = portraitEl.getBoundingClientRect();
+      if (pr.width > 120) {
+        portrait = { left: pr.left, right: pr.right, top: pr.top + sy, bottom: pr.bottom + sy, w: pr.width, h: pr.height };
+      }
+    }
     // x of the meta-circuit's right-end terminal ring (its center is at
     // term.x = W - 9.5 in canvas-local space, which spans the element width,
     // so page-x = element.right - 9.5). The hero chip locks its centre to this.
@@ -511,7 +519,7 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
       const mr = metaEl.getBoundingClientRect();
       if (mr.width > 60) metaTermX = mr.right - 9.5;
     }
-    return { vw, padR, railX, nodes, hero, metaTermX, enabled: vw > 560 };
+    return { vw, padR, railX, nodes, hero, portrait, metaTermX, enabled: vw > 560 };
   }
   function geom() {
     if (!geomDirty && geomCache) return geomCache;
@@ -534,6 +542,7 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
     nodeExt: {},
     activeNode: -1, nodeAnchor: {}, nodePhase: {}, nodeDHead: {},
     pulseBusy: false,
+    pp: { t0: -1, next: 0, fired: false, hoverKick: false },
   };
   let rafId = 0, gen = 0, lastDrawTs = 0;
 
@@ -961,14 +970,47 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
   }
 
   /* ---------- chip scene ---------- */
+  /* five parallel traces from the chip's bottom pins to the headshot: down the
+     portrait's right edge, then a 45 degree jog into the face. Offsets follow
+     the mitred-corner rule so the spacing stays 7.5px through both bends.
+     Null when the portrait is not stacked under the chip (narrow layouts). */
+  function portraitBus(cx, cy, s, g) {
+    const P = g.portrait;
+    if (!P) return null;
+    if (Math.abs(P.right - (cx + 15)) > 48) return null;
+
+    const startY = cy + s + 7;
+    const jog = 20;
+    const yMid = P.top + P.h * 0.45;
+    const yTurn = yMid - jog;
+    if (yTurn - startY < 36) return null;
+
+    const lines = [];
+    for (let k = -2; k <= 2; k++) {
+      const e = 7.5 * k;
+      const cornerX = cx - jog + 0.4142 * e;
+      const run = 26 + 11 * (k + 2);
+      lines.push([
+        [cx + e, k === 0 ? cy + s : startY],
+        [cx + e, yTurn + 0.4142 * e],
+        [cornerX, yMid + e],
+        [cornerX - run, yMid + e],
+      ]);
+    }
+    return lines;
+  }
+  let portraitBusLines = null;
   function chipBranches(cx, cy, s, g, railX) {
-    return [
+    const bus = portraitBus(cx, cy, s, g);
+    portraitBusLines = bus;
+    const branches = [
       [[cx + s, cy], [railX, cy]],
       [[cx - s, cy], [g.hero ? g.hero.right + 26 : cx - s - 120, cy]],
       [[cx, cy - s], [cx, cy - 80], [cx - 104, cy - 80]],
-      [[cx, cy + s], [cx, cy + 74], [cx + 86, cy + 74]],
+      bus ? bus[2] : [[cx, cy + s], [cx, cy + 74], [cx + 86, cy + 74]],
       [[cx + s, cy - 15], [cx + s + 26, cy - 41], [cx + s + 74, cy - 41]],
     ];
+    return bus ? branches.concat([bus[0], bus[1], bus[3], bus[4]]) : branches;
   }
   function pinSeg(i, cx, cy, s) {
     const k = (i % 5) - 2, side = Math.floor(i / 5);
@@ -1014,6 +1056,57 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
   function drawComet(x, y) {
     fadeLine(x, y, x, y + 220, TINT_TAIL, 0.92, LILAC, 0, 3);
     glowDot(x, y, 4, TINT_CORE, 1);
+  }
+
+  /* a data packet down every bus trace; when it lands, the portrait is told
+     (curie:portrait-pulse) so its shader can raise the resolution from the
+     point where the traces enter the face */
+  const PORTRAIT_TRAVEL_MS = 900;
+  function drawPortraitPulse(lines, g, now) {
+    const pp = st.pp;
+    if (pp.t0 < 0) {
+      if (pp.next === 0) pp.next = now + 3500;
+      const due = now >= pp.next || pp.hoverKick;
+      if (!due) return;
+      pp.t0 = now;
+      pp.fired = false;
+      pp.hoverKick = false;
+      pp.next = now + 5200 + hash01(Math.floor(now / 1000) * 1.7 + 4.4) * 3000;
+    }
+
+    const p = (now - pp.t0) / PORTRAIT_TRAVEL_MS;
+    st.pulseBusy = true;
+
+    lines.forEach((line, i) => {
+      const lp = clamp(p - i * 0.025, 0, 1);
+      if (lp <= 0 || lp >= 1) return;
+      const env = smooth(lp / 0.1) * (1 - smooth((lp - 0.9) / 0.1));
+      const head = polyAt(line, lp);
+      for (let j = 1; j <= 4; j++) {
+        const a = polyAt(line, Math.max(0, lp - 0.16 * j / 4));
+        const b = polyAt(line, Math.max(0, lp - 0.16 * (j - 1) / 4));
+        stroke([a, b], TINT_TAIL, (1 - j / 4) * 0.85 * env, 1.8, false);
+      }
+      glowDot(head[0], head[1], 1.9, TINT_CORE, 0.9 * env);
+    });
+
+    const P = g.portrait;
+    const port = lines[2][3];
+    if (p >= 1 && !pp.fired) {
+      pp.fired = true;
+      const detail = { u: (port[0] - P.left) / P.w, v: (port[1] - P.top) / P.h };
+      try { document.dispatchEvent(new CustomEvent('curie:portrait-pulse', { detail })); } catch (e) {}
+    }
+
+    if (p >= 1) {
+      const flare = (p - 1) / 0.45;
+      if (flare >= 1) { pp.t0 = -1; return; }
+      lines.forEach((line) => {
+        const end = line[line.length - 1];
+        ringCircle(end[0], end[1], 4.5 + flare * 9, LILAC, 0.7 * (1 - flare), 1.2);
+        glowDot(end[0], end[1], 2.4, TINT_CORE, 0.9 * (1 - flare));
+      });
+    }
   }
 
   function drawChipScene(g, now, sy, vh) {
@@ -1069,6 +1162,7 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
 
     if (hoverTarget === 1 && !st.wasHover) {
       st.rippleStart = now;
+      st.pp.hoverKick = true;
       try { document.dispatchEvent(new CustomEvent('curie:chip-hover', { detail: { hovered: true } })); } catch (e) {}
     }
     if (hoverTarget === 0 && st.wasHover) {
@@ -1262,6 +1356,8 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
         glowDot(hpt[0], hpt[1], 1.9, TINT_CORE, 0.9 * env);
       }
     }
+
+    if (!REDUCED_MOTION && portraitBusLines) drawPortraitPulse(portraitBusLines, g, now);
 
     // slow shimmer wave across pins
     if (!REDUCED_MOTION && hp < 0.5) {
@@ -1474,6 +1570,7 @@ function initCircuit(host, getAnimCfg, isAlive, hooks) {
     st.packets.length = 0;
     st.nextPacketAt = 0;
     st.energy = 0;
+    st.pp = { t0: -1, next: 0, fired: false, hoverKick: false };
   }
 
   function syncColorsOuter() {

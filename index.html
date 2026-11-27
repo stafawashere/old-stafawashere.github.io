@@ -243,6 +243,7 @@
   </script>
   <link rel="preload" href="/fonts/pacifico-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/img/headshot.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="css/fonts.css">
 
   <link rel="stylesheet" href="css/variables.css">
@@ -455,6 +456,12 @@
           </svg>
         </a>
       </div>
+
+      <figure id="hero-portrait" class="hero-portrait" data-field="img/headshot-field.webp">
+        <canvas aria-hidden="true"></canvas>
+        <img src="img/headshot.webp" width="800" height="800" decoding="async"
+             alt="Portrait of Mahfuj Mustafa, a student with dark curly hair and glasses, in a black blazer and white shirt">
+      </figure>
 
       <div class="scroll-hint">
         <span class="scroll-hint-line"></span>scroll to explore
@@ -754,6 +761,7 @@
       'js/terminal/framework/shell.js',
       'js/terminal/commands/_bundle.js',
       'js/hero.js',
+      'js/portrait.js',
       'js/palette.js',
       'js/window.js',
       'js/readme-preview.js',
