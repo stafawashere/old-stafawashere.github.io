@@ -55,6 +55,32 @@
    }
 }
 
+@media (max-width: 860px) {
+   #hero {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+   }
+
+   #hero > .hero-meta,
+   #hero > #hero-name,
+   #hero > .hero-role,
+   #hero > #hero-bio,
+   #hero > .hero-actions { grid-row: auto; }
+
+   /* below the scroll hint on purpose: fitHeroTitle sizes the name so the hint
+      lands at the bottom of the first screen, and a portrait in front of the
+      hint would shrink the name to its minimum width */
+   #hero > .hero-portrait {
+      grid-column: 1;
+      grid-row: auto;
+      order: 1;
+      width: min(100%, 340px);
+      margin: 24px 0 0 auto;
+   }
+
+   #hero > .scroll-hint { grid-row: auto; }
+}
+
 @media (min-width: 641px) {
    .hero-meta > span:nth-child(1) { order: 1; }
    .hero-meta > span:nth-child(3) { order: 2; }

@@ -3,6 +3,65 @@
   max-width: var(--max-width);
   margin: 0 auto;
   padding: clamp(112px, 15vh, 168px) 32px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--portrait-size);
+  grid-template-rows: auto auto auto auto auto 1fr;
+  column-gap: 40px;
+  --portrait-size: clamp(300px, 36vw, 380px);
+}
+
+#hero > .hero-meta,
+#hero > #hero-name { grid-column: 1 / -1; }
+
+#hero > .hero-role,
+#hero > #hero-bio,
+#hero > .hero-actions,
+#hero > .scroll-hint { grid-column: 1; }
+
+#hero > .hero-meta { grid-row: 1; }
+#hero > #hero-name { grid-row: 2; }
+#hero > .hero-role { grid-row: 3; }
+#hero > #hero-bio { grid-row: 4; }
+#hero > .hero-actions { grid-row: 5; }
+#hero > .scroll-hint { grid-row: 6; align-self: start; }
+
+/* headshot: sits under the right half of the name and docks to the chip's
+   bottom pins (circuit.js reads this element's rect to route the bus) */
+.hero-portrait {
+  grid-column: 2;
+  grid-row: 3 / 7;
+  align-self: start;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  pointer-events: auto;
+}
+
+.hero-portrait canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero-portrait.no-gl canvas { display: none; }
+
+.hero-portrait.no-gl img {
+  opacity: 1;
+  -webkit-mask-image: radial-gradient(ellipse 52% 56% at 50% 43%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 56% at 50% 43%, #000 55%, transparent 100%);
 }
 
 .hero-glow {

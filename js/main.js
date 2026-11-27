@@ -687,6 +687,10 @@
   function initHero() {
     initLiquidTitle();
 
+    if (window.initHeroPortrait) {
+      portrait = window.initHeroPortrait(document.getElementById('hero-portrait'));
+    }
+
     let titleStarted = false;
     const startTitle = () => {
       if (titleStarted) return;
@@ -1601,10 +1605,21 @@
   let titleBoot = null;   // controller returned by bootLiquidTitle()
   let coreProgress = 0;   // latest 0→1 core-fill sample
   let coreLit = false;    // has the core fully lit yet?
+  let portrait = null;    // controller returned by initHeroPortrait()
+  let portraitStarted = false;
+  const PORTRAIT_START_P = 0.8;   // core progress at which the bus discharge begins
   const bootHooks = {
     onCoreProgress(p) {
       coreProgress = p;
       if (titleBoot) titleBoot.setProgress(p);
+      if (!portrait) return;
+      if (p >= PORTRAIT_START_P && !portraitStarted) {
+        portraitStarted = true;
+        portrait.startBoot();
+      } else if (p < 0.5 && portraitStarted) {
+        portraitStarted = false;
+        portrait.resetBoot();
+      }
     },
     onCoreLit() {
       coreLit = true;
